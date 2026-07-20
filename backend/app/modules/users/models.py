@@ -60,3 +60,20 @@ class User(SQLModel, table=True):
             onupdate=func.now(),
         ),
     )
+
+
+class RefreshToken(SQLModel, table=True):
+    __tablename__ = "refresh_tokens"
+
+    id: UUID = Field(primary_key=True, nullable=False, default_factory=uuid4)
+    user_id: UUID = Field(foreign_key="users.id", nullable=False)
+    token_hash: str = Field(nullable=False)
+    is_active: bool = Field(nullable=False)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True),
+            nullable=False,
+            server_default=func.now(),
+        ),
+    )

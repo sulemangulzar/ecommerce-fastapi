@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from .models import User
+from .models import RefreshToken, User
 
 
 class UserRepository:
@@ -38,3 +38,30 @@ class UserRepository:
         await self.session.delete(user)
         await self.session.commit()
         return {"message": "User Deleted Successfully!"}
+
+    async def save_refresh_token(self, user_id: UUID, token_hash: str) -> RefreshToken:
+        token = RefreshToken(user_id=user_id, token_hash=token_hash)
+        self.session.add(token)
+        await self.session.commit()
+        await self.session.refresh(token)
+        return token
+
+    async def get_refresh_token(self, token_hash: str) -> RefreshToken | None:
+        result = await self.session.execute(
+            select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+        )
+        return result.scalar_one_or_none()
+
+    async def deactivate_refresh_token(self, token_hash: str) -> None:
+        token = await self.get_refresh_token(token_hash)
+        if token is not None:
+            token.is_active = False
+            await self.session.commit()
+
+    async def delete_all_refresh_tokens(self, user_id: UUID) -> None:
+        from sqlalchemy import delete
+
+        await self.session.execute(
+            delete(RefreshToken).where(RefreshToken.user_id == user_id)
+        )
+        await self.session.commit()

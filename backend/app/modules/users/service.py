@@ -1,7 +1,14 @@
 from uuid import UUID
 
+from fastapi import Response
+
 from app.core.exceptions import InvalidCredentials, UserAlreadyExists, UserNotFound
-from app.core.security import get_hash, verify_hash
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    get_hash,
+    verify_hash,
+)
 
 from .models import User
 from .repository import UserRepository
@@ -30,11 +37,25 @@ class UserService:
         add_user: User = await self.repository.create(user)
         return add_user
 
-    async def authenticate(self, email: str, password: str) -> User:
+    async def authenticate(self, email: str, password: str, response: Response):
         user = await self.repository.get_user_by_email(email)
         if not user or not verify_hash(password, user.hashed_password):
             raise InvalidCredentials()
-        return user
+
+        access_token = create_access_token({"id": user.id})
+        refresh_token = create_refresh_token({"id": user.id})
+
+        response.set_cookie(
+            key="refresh_token",
+            value=refresh_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=7 * 60 * 24 * 30,
+            path="/auth/v1/refresh",
+        )
+
+        return {"user": user, "access_token": access_token}
 
     async def get_by_id(self, user_id: UUID) -> User:
         user = await self.repository.get_user_by_id(user_id)
